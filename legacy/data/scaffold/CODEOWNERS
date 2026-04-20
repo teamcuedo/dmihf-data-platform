@@ -1,0 +1,11 @@
+# CODEOWNERS — every PR requires @teamcuedo review.
+# Pattern matches are last-match-wins, so keep the global line at the top
+# and add narrower overrides below if/when multiple owners are onboarded.
+
+*                         @teamcuedo
+
+# Narrower overrides (add as team grows):
+# iac/cloudformation/     @teamcuedo
+# lambdas/                @teamcuedo
+# etl/sql/                @teamcuedo
+# .github/                @teamcuedo
