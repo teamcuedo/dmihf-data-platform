@@ -1,52 +1,38 @@
-# DMI Housing Finance — Data Platform (AWS → Amazon Redshift)
+# scripts/
 
-Centralized data platform that consolidates DMI HF's operational data into a Redshift warehouse powering Tableau dashboards and analytics.
+Delivery toolkit source tree. Layout:
 
-## Links
+    scripts/
+    ├── _common.py         # shared helpers (env, http, ADO/GH headers, reporting)
+    ├── legacy/            # pre-refactor, DMI-specific scripts (kept for audit)
+    │   ├── 00_verify_tokens.py
+    │   ├── 01_ado_project.py
+    │   ├── 02_run_bootstrap.py
+    │   ├── 03_commit_project_to_repo.py
+    │   └── data/
+    │       ├── ado_hierarchy.py         # hardcoded DMI manifest
+    │       └── scaffold/                # hardcoded DMI scaffold
+    └── toolkit/           # multi-SOW generic pipeline (current)
+        ├── _project.py         # per-project config loader
+        ├── _scaffold.py        # template overlay renderer
+        ├── _hierarchy.py       # hierarchy.yaml loader + ADO poster
+        ├── _sow_extractor.py   # Anthropic Messages API client
+        ├── 10_sow_to_hierarchy.py    # SOW → hierarchy.yaml
+        └── 20_bootstrap_project.py   # hierarchy.yaml → ADO + GitHub
 
-- **Azure DevOps:** https://dev.azure.com/cuedoanalytics/dmi-hf-data-platform
-- **SOW:** tracked internally (single source of truth)
-- **Primary region:** `ap-south-1` (Mumbai)
+## Quick start (multi-SOW)
 
-## Current scope (DEV environment only)
+    # 1. Extract hierarchy from a SOW
+    python3 scripts/toolkit/10_sow_to_hierarchy.py --project <slug> --apply
 
-- **Sources:** LOS and LMS (MySQL on AWS RDS). ~10 tables total.
-- **Pipeline:** DMS (full + CDC) → Redshift Bronze → Silver (in-Redshift ETL) → Gold (datamarts).
-- **Cadence:** daily.
-- **Retention:** 90 days on Gold snapshots.
-- **IaC:** CloudFormation.
-- **Runtime:** Python 3.12 for Lambdas.
-- **Encryption:** AWS-managed KMS keys.
-- **Secrets:** AWS Secrets Manager, fetched at runtime by name.
+    # 2. Bootstrap ADO project + GitHub repo from hierarchy.yaml
+    python3 scripts/toolkit/20_bootstrap_project.py --project <slug> --apply
 
-MSSQL sources (Navision, MSSQL archival) and the CSV archival source are **out of scope** for the current iteration. See `PROJECT_LOG.md` for the full decision log.
+Each project lives under `projects/<slug>/` with its own `project.yaml`,
+`hierarchy.yaml`, and SOW file. See `DESIGN.md` at repo root for the full
+architecture.
 
-## Repository layout
+## `_common.py`
 
-```
-iac/cloudformation/   # All CFN templates (networking, DMS, Redshift, Lambda, observability)
-lambdas/              # Python 3.12 Lambda handlers
-etl/sql/              # Redshift DDL + ETL stored procedures (Bronze → Silver → Gold)
-docs/                 # Architecture notes, runbooks, data dictionary
-scripts/              # One-off bootstrap/ops scripts (local-run)
-.github/              # PR template, CODEOWNERS, Actions workflows
-```
-
-## Branch & PR policy
-
-- **Default branch:** `workflow-automate` (protected).
-- **Feature branches:** `feature/AB-<WorkItemId>-<slug>` — one branch = one work item = one PR.
-- **Merge rule:** 1 approving review, no stale reviews, all conversations resolved, required status checks green.
-- **PR title:** `[AB#<WorkItemId>] <Task Title>`.
-- **PR body:** uses `.github/pull_request_template.md`.
-- **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`).
-
-## Secrets policy
-
-- `.secrets/` is ignored and never committed.
-- Production secrets live in AWS Secrets Manager and are fetched by name at runtime.
-- No ARNs, account IDs, PATs, or credentials are hardcoded anywhere in this repo.
-
-## Standing policy: no deletions without explicit approval
-
-See `PROJECT_LOG.md`.
+Shared stdlib-only helpers. Both `legacy/` and `toolkit/` scripts add
+`scripts/` to `sys.path` so they can import from `_common`.
